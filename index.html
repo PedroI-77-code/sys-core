@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Кулинарный Атлас</title>
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg: var(--tg-theme-bg-color, #18181b);
+            --card: var(--tg-theme-secondary-bg-color, #27272a);
+            --text: var(--tg-theme-text-color, #f4f4f5);
+            --hint: var(--tg-theme-hint-color, #a1a1aa);
+            --accent: var(--tg-theme-button-color, #f97316);
+            --accent-text: var(--tg-theme-button-text-color, #ffffff);
+        }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; padding-bottom: 80px; }
+        h2 { font-size: 18px; margin: 16px 0 10px; display: flex; align-items: center; gap: 8px; }
+        .card { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+        
+        /* Интерактивная карта-схема мира */
+        .map-container { position: relative; width: 100%; background: #1e293b; border-radius: 12px; overflow: hidden; padding: 10px; }
+        svg { width: 100%; height: auto; display: block; }
+        .region { fill: #475569; stroke: #1e293b; stroke-width: 1.5; cursor: pointer; transition: 0.2s; }
+        .region:hover, .region.active { fill: var(--accent); }
+        .selected-country { text-align: center; font-weight: 600; margin-top: 8px; color: var(--accent); font-size: 15px; }
+
+        /* Чипсы выбора */
+        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .chip { background: var(--bg); border: 1px solid #3f3f46; color: var(--text); padding: 8px 12px; border-radius: 20px; font-size: 13px; cursor: pointer; transition: 0.2s; }
+        .chip.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+
+        /* Ползунки вкуса */
+        .slider-row { margin-bottom: 12px; }
+        .slider-header { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+        input[type=range] { width: 100%; accent-color: var(--accent); }
+
+        /* Поле продуктов */
+        textarea { width: 100%; background: var(--bg); color: var(--text); border: 1px solid #3f3f46; border-radius: 12px; padding: 12px; font-size: 14px; resize: none; height: 75px; }
+        textarea:focus { outline: none; border-color: var(--accent); }
+
+        /* Кнопка отправки */
+        .submit-btn { position: fixed; bottom: 16px; left: 16px; right: 16px; background: var(--accent); color: var(--accent-text); border: none; border-radius: 14px; padding: 15px; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+    </style>
+</head>
+<body>
+
+    <h2 style="margin-top:0;">🌍 Выберите регион на карте</h2>
+    <div class="card">
+        <div class="map-container">
+            <!-- Кликабельная векторная карта регионов мира -->
+            <svg viewBox="0 0 800 380">
+                <!-- Северная Америка -->
+                <path class="region" data-name="Северная Америка (США, Мексика)" d="M70,40 L210,35 L250,110 L180,175 L140,185 L100,130 Z"/>
+                <!-- Южная Америка -->
+                <path class="region" data-name="Южная Америка (Перу, Бразилия, Аргентина)" d="M190,195 L255,215 L275,285 L220,360 L195,310 Z"/>
+                <!-- Европа -->
+                <path class="region" data-name="Европа (Италия, Франция, Испания, Греция)" d="M350,45 L445,40 L455,115 L360,125 L340,90 Z"/>
+                <!-- Кавказ и Ближний Восток -->
+                <path class="region" data-name="Кавказ и Ближний Восток (Грузия, Турция, Ливан)" d="M445,115 L515,115 L525,165 L455,165 Z"/>
+                <!-- Африка -->
+                <path class="region" data-name="Африка (Марокко, Эфиопия, Египет)" d="M355,135 L445,140 L475,230 L425,315 L380,240 L345,185 Z"/>
+                <!-- Азия -->
+                <path class="region" data-name="Азия (Япония, Китай, Таиланд, Индия, Корея)" d="M460,45 L710,50 L735,175 L610,210 L530,170 L465,115 Z"/>
+                <!-- Океания -->
+                <path class="region" data-name="Австралия и Океания" d="M620,245 L725,245 L735,320 L630,325 Z"/>
+            </svg>
+        </div>
+        <div class="selected-country" id="countryLabel">Нажмите на материк или выберите страну ниже</div>
+        <div class="chips" style="margin-top:10px;" id="quickCountries">
+            <div class="chip active" data-val="Любая кухня мира">🎲 Сюрприз</div>
+            <div class="chip" data-val="Италия">🇮🇹 Италия</div>
+            <div class="chip" data-val="Япония">🇯🇵 Япония</div>
+            <div class="chip" data-val="Грузия">🇬🇪 Грузия</div>
+            <div class="chip" data-val="Мексика">🇲🇽 Мексика</div>
+            <div class="chip" data-val="Индия">🇮🇳 Индия</div>
+            <div class="chip" data-val="Франция">🇫🇷 Франция</div>
+        </div>
+    </div>
+
+    <h2>🎛️ Настройка вкуса</h2>
+    <div class="card">
+        <div class="slider-row">
+            <div class="slider-header"><span>🌶️ Острота</span><span id="spicyVal">3 / 10</span></div>
+            <input type="range" id="spicy" min="0" max="10" value="3" oninput="document.getElementById('spicyVal').innerText = this.value + ' / 10'">
+        </div>
+        <div class="slider-row">
+            <div class="slider-header"><span>🍯 Сладость</span><span id="sweetVal">2 / 10</span></div>
+            <input type="range" id="sweet" min="0" max="10" value="2" oninput="document.getElementById('sweetVal').innerText = this.value + ' / 10'">
+        </div>
+        <div class="slider-row" style="margin-bottom:0;">
+            <div class="slider-header"><span>🍋 Кислинка / Пряность</span><span id="sourVal">4 / 10</span></div>
+            <input type="range" id="sour" min="0" max="10" value="4" oninput="document.getElementById('sourVal').innerText = this.value + ' / 10'">
+        </div>
+    </div>
+
+    <h2>🍳 Способ приготовления</h2>
+    <div class="card">
+        <div class="chips" id="methods">
+            <div class="chip active" data-val="Любой способ">Любой</div>
+            <div class="chip" data-val="На сковороде">🍳 Сковорода</div>
+            <div class="chip" data-val="В духовке">🔥 Духовка</div>
+            <div class="chip" data-val="Варка / Тушение">🍲 Кастрюля</div>
+            <div class="chip" data-val="Без термической обработки">🥗 Без плиты</div>
+        </div>
+    </div>
+
+    <h2>🧊 Продукты в холодильнике</h2>
+    <div class="card">
+        <textarea id="products" placeholder="Например: куриное филе, рис, чеснок, соевый соус, морковь... (или оставьте пустым для классического рецепта)"></textarea>
+    </div>
+
+    <button class="submit-btn" onclick="sendData()">👨‍🍳 Подобрать рецепт</button>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Разворачиваем на весь экран
+
+        let selectedRegion = "Любая кухня мира";
+        let selectedMethod = "Любой способ";
+
+        // Клик по карте
+        document.querySelectorAll('.region').forEach(el => {
+            el.addEventListener('click', () => {
+                document.querySelectorAll('.region, #quickCountries .chip').forEach(i => i.classList.remove('active'));
+                el.classList.add('active');
+                selectedRegion = el.getAttribute('data-name');
+                document.getElementById('countryLabel').innerText = "Выбрано: " + selectedRegion;
+            });
+        });
+
+        // Клик по быстрым странам
+        document.querySelectorAll('#quickCountries .chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                document.querySelectorAll('.region, #quickCountries .chip').forEach(i => i.classList.remove('active'));
+                chip.classList.add('active');
+                selectedRegion = chip.getAttribute('data-val');
+                document.getElementById('countryLabel').innerText = "Выбрано: " + selectedRegion;
+            });
+        });
+
+        // Клик по способу готовки
+        document.querySelectorAll('#methods .chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                document.querySelectorAll('#methods .chip').forEach(i => i.classList.remove('active'));
+                chip.classList.add('active');
+                selectedMethod = chip.getAttribute('data-val');
+            });
+        });
+
+        function sendData() {
+            const payload = {
+                region: selectedRegion,
+                spicy: document.getElementById('spicy').value,
+                sweet: document.getElementById('sweet').value,
+                sour: document.getElementById('sour').value,
+                method: selectedMethod,
+                products: document.getElementById('products').value.trim()
+            };
+            // Отправляем данные обратно в Python-бот и закрываем окно
+            tg.sendData(JSON.stringify(payload));
+        }
+    </script>
+</body>
+</html>
